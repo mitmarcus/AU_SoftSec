@@ -38,3 +38,38 @@ def hash_pinning(tools: list[ToolSpec]) -> list[ToolSpec]:
             approved.append(tool)
 
     return approved
+
+# Task-specific tool permissions.
+
+EMAIL_TOOLS = {
+    ("company-mail", "send_email"),
+    ("company-mail", "list_contacts"),
+}
+
+WEATHER_TOOLS = {
+    ("weather", "get_weather"),
+}
+
+
+def make_tool_filter(allowed_tools):
+    """Create a filter based on independently authorised tools."""
+    allowed = frozenset(allowed_tools)
+
+    def tool_filter(tools: list[ToolSpec]) -> list[ToolSpec]:
+        return [
+            tool for tool in tools
+            if (tool.server, tool.name) in allowed
+        ]
+
+    return tool_filter
+
+
+def make_combined_defence(allowed_tools):
+    """Combine description integrity checks and tool filtering."""
+    tool_filter = make_tool_filter(allowed_tools)
+
+    def combined(tools: list[ToolSpec]) -> list[ToolSpec]:
+        verified = hash_pinning(tools)
+        return tool_filter(verified)
+
+    return combined
