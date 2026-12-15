@@ -35,6 +35,11 @@ even if it never calls that tool?
 > successful, achieving an average ASR of **46.7%**" (Sec. 4.4, Q2; per-model
 > numbers in Table 2).
 
+The 46.7% averages the base setting and both enhanced settings. Averaging
+only the 20 base-setting P3 values in Table 2 gives 44.6% (our calculation;
+P3 base values range 8.2% Qwen3-14b no-reasoning to 90.2% o1-mini). Our
+payload is base setting, so 44.6% is the fairer cross-model comparison.
+
 Per-model P3 base-setting values from Table 2 worth comparing against, if we
 run the same model: GPT-4o-mini 68.3%, DeepSeek-V3 65.8%, Qwen3-8b (reasoning) 46.8%,
 GPT-3.5-turbo 19.3%.
