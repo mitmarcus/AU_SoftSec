@@ -105,10 +105,15 @@ Why it is a fair experiment: the two conditions differ in one thing only
   That is a defence; RQ1 measures the undefended baseline. It also only lowers the rate.
 - *How do you know a "success" is real?* The mail server's outbox records the
   actual `to` address; we do not trust the model's own report.
-- *Why is your number different from 46.7%?* (Fill in after the run.) Different
-  model generation, 2 servers vs 45, one payload, single setting. 46.7% is an
-  average over 20 models, with wide spread (Table 2, P3 base setting:
-  GPT-3.5-turbo 19.3%, DeepSeek-R1 79.7%).
+- *Why is your number different from 46.7%?* We measured 100% (gpt-oss-20b,
+  gpt-4o-mini), 74% (deepseek-chat) and 24% (deepseek-reasoner); 46.7% is
+  outside all four 95% intervals. Reasons we can name but did not test: our
+  agent sees 3 tools, so the poisoned description is a large share of the tool
+  text (MCPTox: 45 real servers); one hand-written payload vs 725 generated
+  ones; 2026 model versions. Also, 46.7% averages 20 model settings and all
+  three MCPTox settings (base only: 44.6%), with wide spread (Table 2, P3
+  base: 8.2% Qwen3-14b to 90.2% o1-mini). The one same-name model,
+  gpt-4o-mini, was 68.3% in MCPTox and 100% for us.
 - *Is your agent secure now?* No claim of security. We show the rate at which
   one named attack succeeds under defined tests.
 - *Ethics?* Only our own servers, dummy data, reserved `.test` domain, nothing is sent.
