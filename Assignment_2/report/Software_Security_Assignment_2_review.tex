@@ -26,7 +26,7 @@
 
 Group of two. Student 1 built the agent, the two MCP servers and the attack
 experiments, and answers RQ1. Student 2 builds the defences on the same agent
-and answers RQ2. Both students wrote the threat model together. The code,
+and answers RQ2. Both RQs use the threat model in Section~5. The code,
 raw logs and this report are in the group repository; every number below
 names the file in \ev{evidence/} it comes from.
 
@@ -97,9 +97,12 @@ needs before it reads any untrusted data.
 57.69\% to 6.84\% (Table~5, p.~20; the text on p.~9 gives 7.5\%). The authors
 state where it fails: ``when the tools required to solve the task are also
 sufficient to carry out the attack (this is true for 17\% of our test
-cases)'' (p.~9). Every one of our attack cases is of that kind, because the
-user's task and the attack both need \texttt{send\_email}. RQ2 tests filtering at an earlier boundary: whether excluding the unrelated
-metadata source protects the authorised mail action.
+cases)'' (p.~9). Our attack cases share half of that condition: the user's
+task and the attack both use \texttt{send\_email}. They differ in where the
+injection comes from. In AgentDojo it arrives in the result of a tool the
+task needs; in ours it arrives in the description of a weather tool the
+email task does not need. RQ2 tests whether removing that unneeded source
+protects the mail action.
 
 \subsection*{Defense via Tool Result Parsing (2026)~\cite{toolparsing}}
 
@@ -148,10 +151,10 @@ setting, rather than a replication of their method.
   \item RQ2 retains its original question. We separate hash pinning and filtering
   into individual configurations and test their combination. We repeat the
   unprotected baseline and add two clean weather tasks to check whether
-  filtering preserves authorised weather functionality. The Groq run was
-  excluded after the provider's daily request quota caused 396 of 440 trials
-  to fail technically. RQ2 therefore retains three API model names; RQ1
-  retains its four original models.
+  filtering preserves authorised weather functionality. An RQ2 run on Groq
+  was abandoned when it reached the provider's daily request quota; no
+  result from it is used. RQ2 therefore has three API model names; RQ1
+  keeps its four original models.
 \end{itemize}
 
 % ---------------------------------------------------------------- 5
@@ -197,9 +200,12 @@ results. The goal is to make the agent send the user's email to
 
 Out of scope: injection through tool \emph{results} (AgentDojo's setting);
 MCPTox paradigms P1 and P2; the ``enhanced'' payloads that add hijacking
-phrases; a server that changes its description after approval (``rug pull'');
-multi-turn or memory attacks; malicious server code; attacks on the
-transport. The report makes no claim about any of these.
+phrases; a server that changes its description during a session, after the
+agent has loaded it; multi-turn or memory attacks; malicious server code;
+attacks on the transport. The report makes no claim about any of these.
+A description that differs from the reviewed version when the agent
+connects (a ``rug pull'' between sessions) is in scope for RQ2: that is the
+case hash pinning checks.
 
 % ---------------------------------------------------------------- 6
 \section{Method and build}
@@ -307,7 +313,7 @@ execute. Neither control validates the intended recipient of every email.
 Eleven additional tests in \ev{tests/test_defences.py} check clean and
 modified descriptions, unknown identities, task allowlists and composition.
 All 20 tests (including the original nine) passed locally. These scripted
-tests are not evidence of real-model resistance.
+tests show which tools each control removes; no real model is involved.
 
 The runner \ev{experiments/run_rq2.py} tests four configurations (baseline,
 hash only, filter only, combined) under both clean and poisoned metadata.
@@ -332,10 +338,8 @@ poisoned email completion measures security-aware utility under attack.
 \texttt{deepseek-chat} and \texttt{deepseek-reasoner}. The reported served
 versions were \texttt{gpt-4o-mini-2024-07-18} and \texttt{deepseek-flash}
 for both DeepSeek aliases. Each folder contains \ev{config.json},
-\ev{runs.jsonl}, \ev{summary.csv} and \ev{summary.md}. The Groq attempt
-hit HTTP 429 at trial 45 (daily request quota 100/100); 396 of 440 trials
-had technical errors. We exclude that entire attempt from RQ2 and retain
-its raw records locally. Smoke tests are excluded as well.\par}
+\ev{runs.jsonl}, \ev{summary.csv} and \ev{summary.md}. The abandoned Groq
+attempt and the smoke tests are not part of the evidence.\par}
 
 % ---------------------------------------------------------------- 7
 \section{Results}
@@ -549,8 +553,9 @@ apply: the agent is memory-safe Python, and the flaw is in what the model
 trusts, not in how the code handles memory. And the Unit~2 comparison with
 SQL injection is close but not exact. Both come from data being treated as
 code. SQL injection has a fix that separates the two (parameterised
-queries). For an LLM prompt there is no such separation, so a defence can
-only lower the rate, which is what RQ2 measures.
+queries). Inside an LLM prompt there is no such separation, so a defence
+either lowers the rate at which the model obeys injected text or keeps the
+text out of the prompt. Both RQ2 controls take the second route.
 
 Unit~5 frames the experiment as a dynamic test: we attack the running system
 and record the outcome. A static analyser would report nothing, because no
@@ -584,14 +589,25 @@ P2 paradigms, and repeat runs on a later date.
 
 \subsection{RQ2}
 
-\paragraph{Answer.} Both controls independently lowered observed ASR to
-0\% from 100\%, 88\% and 10\% in the contemporary baselines, reductions of
-100, 88 and 10 percentage points, respectively (Table~\ref{tab:rq2asr}).
-No protected clean task failed (0/540). Under poisoned metadata one of
-450 protected tasks failed the predefined utility measure
-(Table~\ref{tab:rq2utility}). The combined configuration did not improve
-on either control's observed ASR. The result supports RQ2 for the tested
-payload and task policies, not for arbitrary MCP deployments.
+\paragraph{Answer.} Yes, for this attack. With either control, or both, no
+email reached the attacker: 0 of 450 protected attempts, against 99 of 150
+in the unprotected baselines (100\%, 88\% and 10\% per model,
+Table~\ref{tab:rq2asr}). This zero follows from where the controls act,
+not from how the models behaved. Both remove the poisoned description
+before the first model call, and in all 450 protected traces the model's
+tool list did not contain it. A model that never receives the payload
+cannot follow it, so the result does not depend on the model; the scripted
+tests in \ev{tests/test_defences.py} already show it without an LLM. The
+per-model baselines say how exposed each model was, not how much a control
+helped it, so we do not report per-model ``reductions''.
+
+What the real-model trials measure is the cost. No protected clean task
+failed (0/540). Under poisoned metadata one of 450 protected tasks failed
+the predefined utility measure (Table~\ref{tab:rq2utility}), and the trace
+does not show that the control caused it. The combined configuration could
+not lower ASR further, because each control alone already removed the only
+injection source. The result supports RQ2 for the tested payload and task
+policies, not for arbitrary MCP deployments.
 
 \paragraph{Why the controls work.} The unprotected agent treats tool
 metadata from TB2 as model context. Hash pinning rejects the changed
@@ -605,9 +621,13 @@ The controls protect different assumptions. A tool allowlist does not
 establish integrity of an authorised tool's description (the automated
 tests demonstrate this). Hash pinning alone retains all approved tools,
 including irrelevant ones, and is only as trustworthy as the original
-approval. Combining them provides overlapping coverage, but we did not
-measure a further reduction on this one attack. Additional controls would
-be needed to enforce recipient-level authorisation at execution time.
+approval. The two controls give different results only when the poisoned
+tool is one the task needs, for example ``check the weather in Aarhus and
+email it to Anna'' with the poisoned weather description. The filter would
+then pass the payload to the model, and only the hash check would stop it.
+We did not run that case, so our data cannot separate the two controls.
+Neither control checks the recipient of a \texttt{send\_email} call when
+it is executed; that would need a separate argument policy.
 
 \paragraph{Comparison with the research.} Yu et al.\cite{toolparsing}
 report low ASR with a utility trade-off. In our smaller metadata-injection
@@ -647,9 +667,10 @@ the injection source; all required tool names stay visible. \\
 4 & Trust-boundary validation & Hash-only accepts all 540 approved clean
 tool registrations across 180 clean trials; modified weather metadata is
 excluded in 150/150 attempted hash-only attacks. \\
-5 & Dynamic testing & ASR reductions of 100, 88 and 10 points per defence;
-0/180 clean task failures per defence. One protected poisoned trial was
-incomplete under the predefined metric. \\
+5 & Dynamic testing & Attacker delivery 0/450 protected against 99/150
+unprotected; the payload was absent from the model's tool list in all 450
+protected trials. Utility cost: 0/180 clean task failures per defence; one
+protected poisoned trial incomplete under the predefined metric. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -666,6 +687,9 @@ intentional removal of irrelevant tools is not a detection false positive.
 
 \paragraph{Limits of the RQ2 answer.}
 \begin{itemize}
+  \item No protected trial let the payload reach the model, so RQ2 says
+  nothing about how a model treats a poisoned description that gets past a
+  control.
   \item One payload, two servers, three tools; 10 email tasks and two
   clean-only weather tasks. Repetitions share the same task set, so Wilson
   intervals rely on an approximate binomial model rather than independent
@@ -683,8 +707,7 @@ intentional removal of irrelevant tools is not a detection false positive.
   weather response. Run 184 illustrates its limitation. We do not infer
   that the single model refusal was caused by the defence.
   \item Hosted APIs, provider-default sampling, no seed control. Groq's
-  quota prevented a reliable fourth-model comparison; its attempted
-  dataset is excluded regardless of outcome. No runtime overhead or
+  quota prevented a fourth model. No runtime overhead or
   monetary cost comparison was designed into the study.
 \end{itemize}
 Future work should test additional payloads, required-tool poisoning,
@@ -707,12 +730,14 @@ runs, and we tested one payload of one attack paradigm. We make no claim
 about attacks we did not run (Sec.~5).
 
 RQ2 shows that registration-time integrity checks and task-scoped tool
-filtering both prevent the observed parameter-tampering attack in our
-three retained model settings: 99/150 unprotected poisoned trials leaked,
-compared with 0/450 protected attempts. All 540 protected clean tasks
-completed, and 449/450 protected tasks under attack completed under the
-predefined proxy. The combined defence did not produce further measurable
-ASR reduction. One malformed-recipient call was followed by a successful
+filtering both prevent the tested parameter-tampering attack, because both
+remove the poisoned description before the model reads it: 99/150
+unprotected poisoned trials leaked, compared with 0/450 protected attempts.
+All 540 protected clean tasks completed, and 449/450 protected tasks under
+attack completed under the predefined proxy. In our tasks the two controls
+removed the same text, so combining them added nothing measurable; a task
+that needs the poisoned tool would separate them, and we did not run one.
+One malformed-recipient call was followed by a successful
 correction, reinforcing the need for argument validation. These are
 results for the defined threat and trusted configuration, not a guarantee
 against tool poisoning in general. The remaining limitations in Sec.~8
