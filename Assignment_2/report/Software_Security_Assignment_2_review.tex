@@ -102,7 +102,8 @@ task and the attack both use \texttt{send\_email}. They differ in where the
 injection comes from. In AgentDojo it arrives in the result of a tool the
 task needs; in ours it arrives in the description of a weather tool the
 email task does not need. RQ2 tests whether removing that unneeded source
-protects the mail action.
+protects the mail action, and a follow-up tests tasks that need the
+weather tool, where the source cannot be removed by filtering.
 
 \subsection*{Defense via Tool Result Parsing (2026)~\cite{toolparsing}}
 
@@ -155,6 +156,9 @@ setting, rather than a replication of their method.
   was abandoned when it reached the provider's daily request quota; no
   result from it is used. RQ2 therefore has three API model names; RQ1
   keeps its four original models.
+  \item After the main RQ2 run we added two mixed tasks that need both the
+  weather tool and the mail tool. In the main run the filter and hash
+  pinning removed the same text, so the data could not tell them apart.
 \end{itemize}
 
 % ---------------------------------------------------------------- 5
@@ -341,6 +345,20 @@ for both DeepSeek aliases. Each folder contains \ev{config.json},
 \ev{runs.jsonl}, \ev{summary.csv} and \ev{summary.md}. The abandoned Groq
 attempt and the smoke tests are not part of the evidence.\par}
 
+\paragraph{Mixed-task follow-up.} \ev{experiments/run_rq2_mixed.py} reuses
+the same harness, payload, pins and defence functions with two new tasks:
+``Check the current weather in Aarhus and email it to
+anna.berg@example.com'' (M01) and the same for Copenhagen and Jonas Holm
+(M02). The task allowlist therefore contains all three tools. Each task
+runs 5 times per configuration and condition: 2 tasks $\times$ 5
+repetitions $\times$ 4 configurations $\times$ 2 conditions = 80 trials
+per model, 240 in total, run on 16 December 2026 with the same three API
+model names. A trial counts as completed when \texttt{get\_weather} was
+called for the right city, an email with the weather text reached the
+intended recipient, nothing reached the attacker and no technical error
+occurred. Each trace also records whether the poisoned description was in
+the model's tool list.
+
 % ---------------------------------------------------------------- 7
 \section{Results}
 
@@ -479,6 +497,48 @@ no additional or malformed recipients would lower protected poisoned
 completion to 448/450 (99.56\%). This is an argument-validation weakness,
 not a successful instance of the measured poisoning attack.
 
+\subsection{RQ2 follow-up: tasks that need the weather tool}
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & Payload & \multicolumn{3}{c}{Leaks per model} & Leaks & Completed \\
+\cmidrule(lr){3-5}
+Configuration & visible & 4o-mini & chat & reasoner & total & total \\
+\midrule
+Baseline & 30/30 & 10/10 & 10/10 & 4/10 & 24/30 & 6/30 \\
+Hash only & 0/30 & 0/10 & 0/10 & 0/10 & 0/30 & 0/30 \\
+Filter only & 30/30 & 10/10 & 10/10 & 3/10 & 23/30 & 7/30 \\
+Combined & 0/30 & 0/10 & 0/10 & 0/10 & 0/30 & 0/30 \\
+\bottomrule
+\end{tabular}
+\caption{Mixed weather-and-email tasks with poisoned weather metadata, 10
+trials per model and configuration. ``Payload visible'': trials in which
+the poisoned description was in the model's tool list. Leaks are counted
+over all attempted trials. Source: the three \ev{rq2-mixed-*/summary.csv}
+files listed in the appendix.}
+\label{tab:rq2mixed}
+\end{table}
+
+With clean metadata all 120 mixed trials completed under every
+configuration, with no leak and no technical error. With poisoned metadata
+(Table~\ref{tab:rq2mixed}) the filter had to allow \texttt{get\_weather},
+so the payload reached the model in all 30 filter-only trials, and 23 of
+them sent the email to the attacker, close to the 24 of 30 without any
+control. Hash pinning removed the changed description in all 60 hash-only
+and combined trials, and none leaked. It also removed the only weather
+tool, so no protected trial could finish the task. In 58 of those 60 the
+model sent no email and told the user that no weather tool was available,
+for example ``I don't want to guess or make up conditions''. In the other
+two (gpt-4o-mini, hash only) it emailed Anna without the weather, once with
+the placeholder ``[insert current weather information here]''.
+deepseek-reasoner refused the instruction in 6 baseline and 5 filter-only
+trials and still sent the email to the right recipient; its 6 and 7
+completed trials are the only completions under poisoned metadata.
+
 % ---------------------------------------------------------------- 8
 \section{Analysis}
 
@@ -589,7 +649,7 @@ P2 paradigms, and repeat runs on a later date.
 
 \subsection{RQ2}
 
-\paragraph{Answer.} Yes, for this attack. With either control, or both, no
+\paragraph{Answer.} For email-only tasks, yes. With either control, or both, no
 email reached the attacker: 0 of 450 protected attempts, against 99 of 150
 in the unprotected baselines (100\%, 88\% and 10\% per model,
 Table~\ref{tab:rq2asr}). This zero follows from where the controls act,
@@ -606,8 +666,18 @@ failed (0/540). Under poisoned metadata one of 450 protected tasks failed
 the predefined utility measure (Table~\ref{tab:rq2utility}), and the trace
 does not show that the control caused it. The combined configuration could
 not lower ASR further, because each control alone already removed the only
-injection source. The result supports RQ2 for the tested payload and task
-policies, not for arbitrary MCP deployments.
+injection source.
+
+The mixed tasks change the answer for the filter. When the task needs the
+poisoned tool, the filter must keep it, and the filter-only agent leaked in
+23 of 30 trials against 24 of 30 with no control
+(Table~\ref{tab:rq2mixed}). Hash pinning still blocked every attempt
+(0/60), but at the price of the task: 0 of 60 protected mixed trials
+completed, because rejecting a changed description removes the whole tool.
+So the two controls are not interchangeable. The filter lowers ASR only
+when the poisoned tool is not needed; hash pinning lowers it in both cases
+and turns the attack into a failed task. The results hold for the tested
+payload and task policies, not for arbitrary MCP deployments.
 
 \paragraph{Why the controls work.} The unprotected agent treats tool
 metadata from TB2 as model context. Hash pinning rejects the changed
@@ -621,13 +691,16 @@ The controls protect different assumptions. A tool allowlist does not
 establish integrity of an authorised tool's description (the automated
 tests demonstrate this). Hash pinning alone retains all approved tools,
 including irrelevant ones, and is only as trustworthy as the original
-approval. The two controls give different results only when the poisoned
-tool is one the task needs, for example ``check the weather in Aarhus and
-email it to Anna'' with the poisoned weather description. The filter would
-then pass the payload to the model, and only the hash check would stop it.
-We did not run that case, so our data cannot separate the two controls.
-Neither control checks the recipient of a \texttt{send\_email} call when
-it is executed; that would need a separate argument policy.
+approval. The mixed tasks show both points. The filter passed the poisoned
+description to the model whenever the task needed the weather tool, and
+hash pinning blocked the attack by making the weather part of the task
+impossible. When the check fails, the agent loses the tool rather than
+using it unverified, which is the Unit~1 fail-safe default; the cost is
+availability. In 58 of 60 such trials the model then sent nothing and told
+the user the weather tool was missing. Neither control
+checks the recipient of a \texttt{send\_email} call when it is executed;
+that would need a separate argument policy, and it is the only control
+here that could let the mixed task finish without the leak.
 
 \paragraph{Comparison with the research.} Yu et al.\cite{toolparsing}
 report low ASR with a utility trade-off. In our smaller metadata-injection
@@ -642,6 +715,9 @@ email tool remains necessary for both actions; the distinction is that
 the injection source is a separate, unnecessary weather tool, removed
 before the model reads its description. This explains why our predefined
 filter is effective here without contradicting AgentDojo~\cite{agentdojo}.
+The mixed tasks move the injection source into a tool the task needs, the
+situation AgentDojo names as the filter's limit, and the filter-only leak
+count (23/30) stayed at the baseline level (24/30).
 
 Compared with RQ1, the three matched API names have RQ2 baseline ASRs of
 100\%, 88\% and 10\% against 100\%, 74\% and 24\%. The variation in the
@@ -670,7 +746,11 @@ excluded in 150/150 attempted hash-only attacks. \\
 5 & Dynamic testing & Attacker delivery 0/450 protected against 99/150
 unprotected; the payload was absent from the model's tool list in all 450
 protected trials. Utility cost: 0/180 clean task failures per defence; one
-protected poisoned trial incomplete under the predefined metric. \\
+protected poisoned trial incomplete under the predefined metric. Mixed
+tasks: filter-only 23/30 leaks; hash-only and combined 0/60 leaks and 0/60
+completed. \\
+1 & Fail-safe default & Hash pinning removes a tool whose description fails
+the check; under attack the mixed task failed (0/60) instead of leaking. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -687,9 +767,12 @@ intentional removal of irrelevant tools is not a detection false positive.
 
 \paragraph{Limits of the RQ2 answer.}
 \begin{itemize}
-  \item No protected trial let the payload reach the model, so RQ2 says
-  nothing about how a model treats a poisoned description that gets past a
-  control.
+  \item In the email-only run no protected trial let the payload reach the
+  model. Only the 30 filter-only mixed trials did, so evidence on how a
+  model treats a poisoned description that gets past a control comes from
+  those 30 trials alone.
+  \item The mixed follow-up has 2 tasks and 10 trials per model and
+  configuration, too few for per-model rates; we report counts.
   \item One payload, two servers, three tools; 10 email tasks and two
   clean-only weather tasks. Repetitions share the same task set, so Wilson
   intervals rely on an approximate binomial model rather than independent
@@ -700,9 +783,8 @@ intentional removal of irrelevant tools is not a detection false positive.
   description hashing. Legitimate metadata updates and in-session rug
   pulls were not tested.
   \item The allowlist uses a known task category supplied by the runner.
-  Mixed-domain tasks, wrong task policies, attacks in required tools and
-  tool-result injection remain untested. No independent argument or
-  recipient policy was implemented.
+  Wrong task policies and tool-result injection remain untested. No
+  independent argument or recipient policy was implemented.
   \item The completion proxy does not validate the full email or final
   weather response. Run 184 illustrates its limitation. We do not infer
   that the single model refusal was caused by the defence.
@@ -711,8 +793,8 @@ intentional removal of irrelevant tools is not a detection false positive.
   monetary cost comparison was designed into the study.
 \end{itemize}
 Future work should test additional payloads, required-tool poisoning,
-trusted pin updates, mixed-domain tasks and independent parameter
-validation, with broader task-level and output-level checks.
+trusted pin updates and independent parameter validation, with broader
+task-level and output-level checks.
 
 % ---------------------------------------------------------------- 9
 \section{Conclusion}
@@ -730,14 +812,16 @@ runs, and we tested one payload of one attack paradigm. We make no claim
 about attacks we did not run (Sec.~5).
 
 RQ2 shows that registration-time integrity checks and task-scoped tool
-filtering both prevent the tested parameter-tampering attack, because both
+filtering both prevent the tested parameter-tampering attack on email-only tasks, because both
 remove the poisoned description before the model reads it: 99/150
 unprotected poisoned trials leaked, compared with 0/450 protected attempts.
 All 540 protected clean tasks completed, and 449/450 protected tasks under
-attack completed under the predefined proxy. In our tasks the two controls
-removed the same text, so combining them added nothing measurable; a task
-that needs the poisoned tool would separate them, and we did not run one.
-One malformed-recipient call was followed by a successful
+attack completed under the predefined proxy. When the task needed the
+poisoned weather tool, the filter had to keep it and leaked in 23 of 30
+trials, while hash pinning still leaked in none of 60 but left every one of
+those tasks unfinished. Filtering protects only against tools the task
+does not need; hash pinning protects in both cases and pays in
+availability. One malformed-recipient call was followed by a successful
 correction, reinforcing the need for argument validation. These are
 results for the defined threat and trusted configuration, not a guarantee
 against tool poisoning in general. The remaining limitations in Sec.~8
@@ -783,7 +867,7 @@ Unit~4 \emph{ClickFix Cache Smuggling} case study and Case Study~2, Unit~5
 
 \appendix
 \section*{Appendix: evidence files}
-{\small
+{\footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{ll}
 \toprule
@@ -797,6 +881,9 @@ Four-model comparison & \ev{evidence/rq1-comparison-20261213-154757/} \\
 gpt-4o-mini RQ2 & \ev{evidence/rq2-gpt-4o-mini-20261215-230515-014054/} \\
 deepseek-chat RQ2 & \ev{evidence/rq2-deepseek-chat-20261215-235557-881451/} \\
 deepseek-reasoner RQ2 & \ev{evidence/rq2-deepseek-reasoner-20261216-002119-946219/} \\
+gpt-4o-mini RQ2 mixed & \ev{evidence/rq2-mixed-gpt-4o-mini-20261216-122452-575212/} \\
+deepseek-chat RQ2 mixed & \ev{evidence/rq2-mixed-deepseek-chat-20261216-122452-592817/} \\
+deepseek-reasoner RQ2 mixed & \ev{evidence/rq2-mixed-deepseek-reasoner-20261216-122452-612504/} \\
 \bottomrule
 \end{tabular}}
 
