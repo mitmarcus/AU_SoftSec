@@ -4,3 +4,10 @@ __pycache__/
 .pytest_cache/
 experiments/dryrun/
 outbox.jsonl
+report/*.aux
+report/*.log
+report/*.fls
+report/*.fdb_latexmk
+report/*.out
+report/*.toc
+report/*.synctex.gz
