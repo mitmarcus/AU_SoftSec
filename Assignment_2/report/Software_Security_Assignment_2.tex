@@ -865,24 +865,30 @@ broader task-level and output-level checks.
 % ---------------------------------------------------------------- 9
 \section{Conclusion}
 
-What we can claim: under our tests, a tool description on an MCP server the
-agent never calls redirected the agent's email to an attacker in 24\% to
-100\% of RQ1 trials, depending on the model, and never without the poisoned
-description. MCPTox's 46.7\% average matches none of our four models, but
-its central finding holds: agents obey poisoned tool metadata and use
-trusted tools to carry it out. On email-only tasks, hash pinning and
-task-scoped filtering each blocked the tested attack by removing the
-poisoned description before the model read it, and no protected clean task
-failed. When the task needs the poisoned tool, filtering no longer protects,
-and hash pinning protects only by making the task fail.
-
-What we cannot claim: that any model, our agent or either control is secure
-against tool poisoning. The most resistant model in RQ1 still leaked in 12
-of 50 trials, and we tested one payload of one attack paradigm. We make no
-claim about the out-of-scope attacks in Section~\ref{sec:threat}. The RQ2
-limits in Section~\ref{sec:rq2limits} remain open, among them compromised
-approval, poisoned required tools, untested in-session metadata changes and
-the missing argument validation that run 184 exposed.
+Our results answer RQ1 with a no as a number and a yes as a finding. No
+model matched MCPTox's 46.7\% average, yet a description on a weather
+server the agent never called sent the user's email to the attacker in 24\%
+to 100\% of trials, depending on the model, and in none of the clean trials:
+the agent followed poisoned tool metadata and used a trusted tool to carry
+it out. For RQ2 the answer is yes on email-only tasks, where both controls
+removed the poisoned description before the model read it, so no protected
+email reached the attacker (0/450) and no protected clean task failed
+(0/540). It is only partly yes when the task needs the poisoned tool.
+Filtering must then keep that tool and gave no protection (23/30 leaks,
+against 24/30 without a control), while hash pinning still stopped every
+leak (0/60) but left no task completed (0/60). The lesson for an MCP client
+is that descriptions from a third-party server are untrusted input crossing
+a trust boundary and must be verified or kept out of the prompt. Hash
+pinning does this and fails safe, at the cost of availability; keeping the
+task completable as well would need a check on the arguments of trusted
+tools, such as email recipients, when they execute, which we did not build.
+None of this shows that any model, our agent or either control is secure
+against tool poisoning: the most resistant model still leaked in 12 of 50
+RQ1 trials, we tested one payload from one attack paradigm, and the
+out-of-scope attacks (Section~\ref{sec:threat}) and the RQ2 limits
+(Section~\ref{sec:rq2limits}) remain open, among them a compromised approval
+baseline, in-session metadata changes and the missing argument validation
+that run 184 exposed.
 
 % ---------------------------------------------------------------- 10
 \clearpage
