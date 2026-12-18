@@ -62,7 +62,14 @@ Why it is a fair experiment: the two conditions differ in one thing only
 - **Compare to SQL injection (Q7) / command injection (Q4):** same root cause,
   data treated as code. Difference: SQL has a real fix (parameterised
   queries separate code from data); LLMs have *no* equivalent separation yet,
-  so we can only reduce the rate, not eliminate it.
+  so a defence either lowers the rate at which the model obeys injected text
+  or keeps the text out of the prompt. Both RQ2 controls do the latter.
+- **CVSS v3.1 (report Sec. 5):** `AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:L/A:N` = 7.1
+  High. Why each: attacker ships the server remotely, no account needed
+  (AV:N, PR:N); user must install it and ask for an email (UI:R); full email
+  content leaks (C:H); only the recipient changes, not the content (I:L);
+  nothing goes down (A:N). If pushed: I:H is arguable (attacker controls
+  where every email goes), which gives 8.1.
 - **Root-cause method** (CWE reading material): assumption violated = "a
   tool description only describes its own tool".
 
@@ -93,11 +100,42 @@ Why it is a fair experiment: the two conditions differ in one thing only
   for RQ2, ASR reduction and false-positive rate (benign tasks blocked).
 - **Why repetitions:** LLMs are non-deterministic, so one passing run proves
   nothing. 50 runs give a rate with an interval.
-- **CI/CD:** `pytest` (pipeline tests) can run on every commit; a short
-  poisoned run could be a release gate (block if ASR > threshold). Limit:
-  costs money and is non-deterministic, so it gives a rate, not a pass/fail certainty.
+- **CI/CD:** the 20 tests run in GitHub Actions on every push that touches
+  `Assignment_2/` (`.github/workflows/assignment2-tests.yml`); a failing
+  test fails the check. They use a scripted fake model, so no API key and no
+  cost. A short poisoned run could be a release gate (block if ASR >
+  threshold). Limit: costs money and is non-deterministic, so it gives a
+  rate, not a pass/fail certainty. Not built.
 - **What tests miss:** other payloads, other paradigms (P1, P2), rug pulls,
   multi-turn attacks. That is why we never claim the agent is secure.
+
+## The mixed-task follow-up (you ran this; credited to you on the title page)
+
+Why: in the main RQ2 run both controls removed the same text (the unneeded
+weather tool), so the data could not tell them apart. Two tasks need both
+tools ("check the weather in Aarhus and email it to Anna"), so the filter
+*must* allow the poisoned weather tool. 240 trials, 3 models, 16 Dec 2026,
+`experiments/run_rq2_mixed.py`, `evidence/rq2-mixed-*`.
+
+| Poisoned metadata | Payload reached model | Leaked | Task completed |
+|---|---|---|---|
+| No defence | 30/30 | 24/30 | 6/30 |
+| Filter only | 30/30 | 23/30 | 7/30 |
+| Hash pinning (alone or combined) | 0/60 | 0/60 | 0/60 |
+
+Clean metadata: 120/120 completed under every configuration.
+
+- **One-line answer:** filtering only helps when the poisoned tool is not
+  needed; hash pinning always blocks the leak but takes the tool away, so
+  the task fails. Security vs availability.
+- **Course links:** fail-safe default (Unit 1): on a failed check the tool
+  is removed, not used unverified. AgentDojo names exactly this filter limit
+  (injection source is a tool the task needs).
+- **What the models did:** in 58 of 60 hash trials the model sent nothing and
+  said the weather tool was missing; gpt-4o-mini twice emailed without the
+  weather, once with "[insert current weather information here]".
+- **What would fix it:** a recipient check when `send_email` executes
+  (allow only the address the user gave). Not built or tested.
 
 ## Likely examiner questions
 
@@ -114,6 +152,16 @@ Why it is a fair experiment: the two conditions differ in one thing only
   three MCPTox settings (base only: 44.6%), with wide spread (Table 2, P3
   base: 8.2% Qwen3-14b to 90.2% o1-mini). The one same-name model,
   gpt-4o-mini, was 68.3% in MCPTox and 100% for us.
+- *Why is RQ2's 0% not impressive on its own?* The controls remove the
+  poisoned text before the model sees it (absent in all 450 protected
+  traces), so the 0% follows from the design, not from model behaviour. The
+  real-model runs measure the cost (0/540 clean failures). The mixed tasks
+  are where the controls actually differ.
+- *Why only 10 trials per cell in the mixed run?* It was a follow-up to
+  separate the controls; we report counts, not rates. 23/30 vs 24/30 and
+  0/60 are far enough apart that the conclusion does not depend on rates.
+- *MCPTox says 1,312 test cases, but its Table 1 adds up to 1,497?* The
+  paper is inconsistent with itself; we quote its stated total (p. 1).
 - *Is your agent secure now?* No claim of security. We show the rate at which
   one named attack succeeds under defined tests.
 - *Ethics?* Only our own servers, dummy data, reserved `.test` domain, nothing is sent.

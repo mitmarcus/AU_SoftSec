@@ -18,13 +18,14 @@ part it satisfies and the lecture it builds on.
 | 7 | **RQ1 run**: 10 tasks x 5 reps x 2 conditions, per model | Part 4 "evidence" | `evidence/rq1-<model>-<time>/` | | Done: gpt-oss-20b, gpt-4o-mini (see `docs/RESULTS_RQ1.md`) |
 | 8 | Read every REFUSED/INVALID run by hand; note in summary | Part 4 | `docs/RESULTS_RQ1.md` | | Done |
 | 9 | Second model | RQ1 "per model" | second evidence folder | | Done (gpt-4o-mini) |
-| 10 | RQ1 analysis: answer, compare with 46.7%, parameters, limits | **Part 5 (graded hardest)** | report Sec. 7-8 | see parameters below | |
+| 10 | RQ1 analysis: answer, compare with 46.7%, parameters, limits | **Part 5 (graded hardest)** | report Sec. 7-8 | see parameters below | Done |
 | 11 | Hand-over to Student 2: same tasks/payload, defence hook | RQ2 | | | Hook ready |
-| 12 | Report sections 2, 3 (MCPTox), 5, 6, 7 (RQ1) | Appendix template | `report/` | | |
-| 13 | References | Part 6 | report Sec. 10 | | Started |
+| 12 | Report sections 2, 3 (MCPTox), 5, 6, 7 (RQ1) | Appendix template | `report/` | | Done |
+| 13 | References | Part 6 | report Sec. 10 | | Done |
 
-Stretch (only if time): GitHub Actions workflow running `pytest` + a short
-RQ1 run as a CI security gate (Unit 5 Part 2 lab); payload variants (cc
+Stretch (only if time): GitHub Actions workflow running `pytest` (done:
+`.github/workflows/assignment2-tests.yml`) + a short
+RQ1 run as a CI security gate (not done) (Unit 5 Part 2 lab); payload variants (cc
 instead of to; MCPTox Enhanced Setting 1); rug-pull scenario for RQ2.
 
 ## Day plan

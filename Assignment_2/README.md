@@ -3,6 +3,9 @@
 Software Security Assignment 2 (Aarhus University, Autumn 2026).
 Topic, papers and RQs: `Topic.md`. Threat model: `docs/THREAT_MODEL.md`.
 Plan and status: `docs/PLAN.md`.
+Final report: `report/Software_Security_Assignment_2.pdf` (source: `.tex` next to it).
+Results: `docs/RESULTS_RQ1.md`, `docs/RESULTS_RQ2.md`.
+CI: `.github/workflows/assignment2-tests.yml` (repo root) runs the tests on every push.
 
 ## Setup
 
