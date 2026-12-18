@@ -1,0 +1,32 @@
+# Assignment 2: run the pipeline and defence tests on every push and pull
+# request that touches Assignment_2. Uses a scripted fake model, so no API
+# key is needed and no LLM is called. A failing test fails the check.
+name: Assignment 2 tests
+
+on:
+  push:
+    paths:
+      - "Assignment_2/**"
+      - ".github/workflows/assignment2-tests.yml"
+  pull_request:
+    paths:
+      - "Assignment_2/**"
+      - ".github/workflows/assignment2-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Assignment_2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies from the lock file
+        run: uv sync --locked --python 3.12
+      - name: Run tests
+        run: uv run --locked pytest -q
